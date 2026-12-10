@@ -24,6 +24,11 @@ private Q_SLOTS:
 
 	void fastBootChanged();
 
+	void magicGateChanged();
+
 private:
+	void setupMagicGateKey(QLineEdit* edit, QPushButton* import_button, const char* key, u32 size);
+	void updateMagicGateStatus();
+
 	Ui::BIOSSettingsWidget m_ui;
 };

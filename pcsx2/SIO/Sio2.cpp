@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2002-2026 PCSX2 Dev Team
 // SPDX-License-Identifier: GPL-3.0+
 
+#include "CDVD/MagicGate.h"
 #include "Common.h"
 #include "Host.h"
 #include "IopDma.h"
@@ -370,6 +371,13 @@ void Sio2::Memcard()
 			break;
 		case MemcardCommand::AUTH_F7:
 			g_MemoryCardProtocol.AuthF7();
+			break;
+		case MemcardCommand::AUTH_CRYPT_F1:
+		case MemcardCommand::AUTH_CRYPT_F2:
+			if (MagicGate::IsActive())
+				g_MemoryCardProtocol.AuthCrypt();
+			else
+				Console.Warning("%s() Unhandled memcard command %02X, things are about to break!", __FUNCTION__, commandByte);
 			break;
 		default:
 			Console.Warning("%s() Unhandled memcard command %02X, things are about to break!", __FUNCTION__, commandByte);

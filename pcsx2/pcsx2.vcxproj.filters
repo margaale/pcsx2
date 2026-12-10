@@ -1373,6 +1373,12 @@
     <ClCompile Include="CDVD\IsoReader.cpp">
       <Filter>System\ISO</Filter>
     </ClCompile>
+    <ClCompile Include="CDVD\MagicGate.cpp">
+      <Filter>System\ISO</Filter>
+    </ClCompile>
+    <ClCompile Include="CDVD\des.cpp">
+      <Filter>System\ISO</Filter>
+    </ClCompile>
     <ClCompile Include="SIO\Multitap\MultitapProtocol.cpp">
       <Filter>System\Ps2\Iop\SIO\Multitap</Filter>
     </ClCompile>
@@ -2299,6 +2305,12 @@
       <Filter>System\ISO</Filter>
     </ClInclude>
     <ClInclude Include="CDVD\IsoReader.h">
+      <Filter>System\ISO</Filter>
+    </ClInclude>
+    <ClInclude Include="CDVD\MagicGate.h">
+      <Filter>System\ISO</Filter>
+    </ClInclude>
+    <ClInclude Include="CDVD\des.h">
       <Filter>System\ISO</Filter>
     </ClInclude>
     <ClInclude Include="SIO\Multitap\MultitapProtocol.h">

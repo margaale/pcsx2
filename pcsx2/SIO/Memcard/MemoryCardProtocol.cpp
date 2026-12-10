@@ -7,9 +7,12 @@
 #include "SIO/Sio2.h"
 #include "SIO/Sio0.h"
 
+#include "CDVD/MagicGate.h"
+
 #include "common/Assertions.h"
 #include "common/Console.h"
 
+#include <algorithm>
 #include <cstring>
 
 #define MC_LOG_ENABLE 0
@@ -449,6 +452,41 @@ void MemoryCardProtocol::AuthXor()
 	const u8 modeByte = g_Sio2FifoIn.front();
 	g_Sio2FifoIn.pop_front();
 
+	// With MagicGate active the card takes part in the authentication for real.
+	if (MagicGate::IsActive())
+	{
+		u8 data[8];
+		if (MagicGate::CardRead(modeByte, data))
+		{
+			g_Sio2FifoOut.push_back(0x00);
+			g_Sio2FifoOut.push_back(0x2b);
+			u8 xorResult = 0x00;
+
+			for (const u8 value : data)
+			{
+				g_Sio2FifoOut.push_back(value);
+				xorResult ^= value;
+			}
+
+			g_Sio2FifoOut.push_back(xorResult);
+			g_Sio2FifoOut.push_back(mcd->term);
+			return;
+		}
+
+		if ((modeByte == 0x06 || modeByte == 0x07 || modeByte == 0x0b) && g_Sio2FifoIn.size() >= 8)
+		{
+			for (u8& value : data)
+			{
+				value = g_Sio2FifoIn.front();
+				g_Sio2FifoIn.pop_front();
+			}
+
+			MagicGate::CardWrite(modeByte, data);
+			The2bTerminator(14);
+			return;
+		}
+	}
+
 	switch (modeByte)
 	{
 		// When encountered, the command length in RECV3 is guaranteed to be 14,
@@ -529,6 +567,7 @@ void MemoryCardProtocol::AuthF3()
 	else
 	{
 		mcd->term = Terminator::READY;
+		MagicGate::CardReset();
 		The2bTerminator(5);
 	}
 }
@@ -537,5 +576,68 @@ void MemoryCardProtocol::AuthF7()
 {
 	MC_LOG.WriteLn("%s", __FUNCTION__);
 	PS1_FAIL();
+
+	if (!g_Sio2FifoIn.empty())
+		MagicGate::CardSelectKey(g_Sio2FifoIn.front());
+
 	The2bTerminator(5);
+}
+
+// F1/F2, only reached with MagicGate active. The card is asked to encrypt or decrypt
+// a block with its session key; like PR #4274 this just hands the data back.
+// Needs proper testing.
+void MemoryCardProtocol::AuthCrypt()
+{
+	MC_LOG.WriteLn("%s", __FUNCTION__);
+	PS1_FAIL();
+
+	const size_t length = std::max<size_t>(g_Sio2.commandLength, 4);
+	const u8 modeByte = g_Sio2FifoIn.empty() ? 0 : g_Sio2FifoIn.front();
+	if (!g_Sio2FifoIn.empty())
+		g_Sio2FifoIn.pop_front();
+
+	// What is left in the fifo starts at byte 3 of the packet.
+	std::array<u8, 16> packet = {};
+	for (size_t i = 3; i < packet.size() && !g_Sio2FifoIn.empty(); i++)
+	{
+		packet[i] = g_Sio2FifoIn.front();
+		g_Sio2FifoIn.pop_front();
+	}
+
+	switch (modeByte)
+	{
+		case 0x40:
+		case 0x50:
+		case 0x42:
+		case 0x52:
+		{
+			u8 xorResult = 0x00;
+			for (size_t i = 4; i < 12; i++)
+				xorResult ^= packet[i];
+
+			g_Sio2FifoOut.push_back(0x00);
+			g_Sio2FifoOut.push_back(0x2b);
+			while (g_Sio2FifoOut.size() < length - 2)
+				g_Sio2FifoOut.push_back(0x00);
+			g_Sio2FifoOut.push_back(xorResult);
+			g_Sio2FifoOut.push_back(mcd->term);
+			break;
+		}
+		case 0x41:
+		case 0x51:
+			std::memcpy(cryptBuf.data(), &packet[3], cryptBuf.size());
+			The2bTerminator(length);
+			break;
+		case 0x43:
+		case 0x53:
+			g_Sio2FifoOut.push_back(0x00);
+			g_Sio2FifoOut.push_back(0x2b);
+			for (const u8 value : cryptBuf)
+				g_Sio2FifoOut.push_back(value);
+			g_Sio2FifoOut.push_back(mcd->term);
+			break;
+		default:
+			The2bTerminator(length);
+			break;
+	}
 }

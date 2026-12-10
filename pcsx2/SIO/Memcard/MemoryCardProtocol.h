@@ -22,6 +22,7 @@ class MemoryCardProtocol
 {
 private:
 	PS1MemoryCardState ps1McState;
+	std::array<u8, 9> cryptBuf = {0};
 
 	bool PS1Fail();
 	void The2bTerminator(size_t length);
@@ -49,6 +50,7 @@ public:
 	void AuthXor();
 	void AuthF3();
 	void AuthF7();
+	void AuthCrypt();
 };
 
 extern MemoryCardProtocol g_MemoryCardProtocol;

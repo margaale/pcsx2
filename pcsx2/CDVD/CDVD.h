@@ -165,6 +165,8 @@ struct cdvdStruct
 extern cdvdStruct cdvd;
 
 extern void cdvdReadLanguageParams(u8* config);
+extern void cdvdReadConsoleID(u8* id);
+extern void cdvdReadILinkID(u8* id);
 
 extern void cdvdLoadNVRAM();
 extern void cdvdSaveNVRAM();
