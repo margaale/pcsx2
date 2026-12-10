@@ -4,6 +4,7 @@
 #include "Achievements.h"
 #include "BuildVersion.h"
 #include "CDVD/CDVD.h"
+#include "CDVD/MagicGate.h"
 #include "COP0.h"
 #include "Cache.h"
 #include "Config.h"
@@ -47,6 +48,9 @@
 using namespace R5900;
 
 static tlbs s_tlb_backup[std::size(tlb)];
+
+// If upstream ever uses this bit, the mark no longer tells the builds apart and needs another value.
+static_assert((g_SaveVersion & MagicGate::SAVE_VERSION_MARK) == 0, "MagicGate savestate mark collides with g_SaveVersion");
 
 static void PreLoadPrep()
 {
@@ -982,7 +986,7 @@ static bool SaveState_AddToZip(zip_t* zf, ArchiveEntryList* srclist, SaveStateSc
 		};
 
 		VersionIndicator* vi = static_cast<VersionIndicator*>(std::malloc(sizeof(VersionIndicator)));
-		vi->save_version = g_SaveVersion;
+		vi->save_version = MagicGate::LocalSaveVersion(g_SaveVersion);
 		if (BuildVersion::GitTaggedCommit)
 		{
 			StringUtil::Strlcpy(vi->version, BuildVersion::GitTag, std::size(vi->version));
@@ -1115,7 +1119,8 @@ static bool CheckVersion(const std::string& filename, zip_t* zf, Error* error)
 	// was removed entirely.
 	// check for a "minor" version incompatibility; which happens if the savestate being loaded is a newer version
 	// than the emulator recognizes.  99% chance that trying to load it will just corrupt emulation or crash.
-	if (savever > g_SaveVersion || (savever >> 16) != (g_SaveVersion >> 16))
+	// Local MagicGate state, not upstream: has to match exactly, official savestates have a lower minor version.
+	if (savever != MagicGate::LocalSaveVersion(g_SaveVersion))
 	{
 		std::string current_emulator_version = BuildVersion::GitTag;
 		if (current_emulator_version.empty())

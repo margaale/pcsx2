@@ -163,6 +163,104 @@
     </widget>
    </item>
    <item>
+    <widget class="QGroupBox" name="magicGateGroup">
+     <property name="title">
+      <string>MagicGate</string>
+     </property>
+     <layout class="QGridLayout" name="magicGateLayout">
+      <item row="0" column="0" colspan="3">
+       <widget class="QCheckBox" name="magicGateEnabled">
+        <property name="text">
+         <string>Enable MagicGate Emulation</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel" name="magicGateKeystoreLabel">
+        <property name="text">
+         <string>Keystore:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QLineEdit" name="magicGateKeystore">
+        <property name="echoMode">
+         <enum>QLineEdit::EchoMode::Password</enum>
+        </property>
+        <property name="placeholderText">
+         <string>Hexadecimal</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="2">
+       <widget class="QPushButton" name="magicGateKeystoreImport">
+        <property name="text">
+         <string>Import...</string>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="0">
+       <widget class="QLabel" name="magicGateCardKeystoreLabel">
+        <property name="text">
+         <string>Card Keystore:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="1">
+       <widget class="QLineEdit" name="magicGateCardKeystore">
+        <property name="echoMode">
+         <enum>QLineEdit::EchoMode::Password</enum>
+        </property>
+        <property name="placeholderText">
+         <string>Hexadecimal</string>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="2">
+       <widget class="QPushButton" name="magicGateCardKeystoreImport">
+        <property name="text">
+         <string>Import...</string>
+        </property>
+       </widget>
+      </item>
+      <item row="3" column="0">
+       <widget class="QLabel" name="magicGateKeystoreKeyLabel">
+        <property name="text">
+         <string>Keystore Key:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="3" column="1">
+       <widget class="QLineEdit" name="magicGateKeystoreKey">
+        <property name="echoMode">
+         <enum>QLineEdit::EchoMode::Password</enum>
+        </property>
+        <property name="placeholderText">
+         <string>Hexadecimal</string>
+        </property>
+       </widget>
+      </item>
+      <item row="3" column="2">
+       <widget class="QPushButton" name="magicGateKeystoreKeyImport">
+        <property name="text">
+         <string>Import...</string>
+        </property>
+       </widget>
+      </item>
+      <item row="4" column="0" colspan="3">
+       <widget class="QLabel" name="magicGateStatus">
+        <property name="text">
+         <string/>
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
     <spacer name="verticalSpacer">
      <property name="orientation">
       <enum>Qt::Orientation::Vertical</enum>
@@ -186,6 +284,13 @@
   <tabstop>refresh</tabstop>
   <tabstop>fastBoot</tabstop>
   <tabstop>fastBootFastForward</tabstop>
+  <tabstop>magicGateEnabled</tabstop>
+  <tabstop>magicGateKeystore</tabstop>
+  <tabstop>magicGateKeystoreImport</tabstop>
+  <tabstop>magicGateCardKeystore</tabstop>
+  <tabstop>magicGateCardKeystoreImport</tabstop>
+  <tabstop>magicGateKeystoreKey</tabstop>
+  <tabstop>magicGateKeystoreKeyImport</tabstop>
  </tabstops>
  <resources>
   <include location="../resources/resources.qrc"/>

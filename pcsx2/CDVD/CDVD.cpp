@@ -6,6 +6,7 @@
 #include "CDVD/CDVD_internal.h"
 #include "CDVD/IsoReader.h"
 #include "CDVD/IsoFileFormats.h"
+#include "CDVD/MagicGate.h"
 #include "GS.h"
 #include "SIO/Sio.h"
 #include "Elfheader.h"
@@ -266,7 +267,7 @@ static void cdvdWriteNVM(const u8* src, int offset, int bytes)
 		std::memcpy(&s_nvram[offset], src, to_write);
 }
 
-static void cdvdReadConsoleID(u8* id)
+void cdvdReadConsoleID(u8* id)
 {
 	cdvdReadNVM(id, getNvmLayout()->consoleId, 8);
 }
@@ -275,7 +276,7 @@ static void cdvdWriteConsoleID(const u8* id)
 	cdvdWriteNVM(id, getNvmLayout()->consoleId, 8);
 }
 
-static void cdvdReadILinkID(u8* id)
+void cdvdReadILinkID(u8* id)
 {
 	cdvdReadNVM(id, getNvmLayout()->ilinkId, 8);
 }
@@ -1032,6 +1033,8 @@ void cdvdReset()
 				   resulting_tm.tm_hour, resulting_tm.tm_min, resulting_tm.tm_sec);
 
 	cdvdCtrlTrayClose();
+
+	MagicGate::Reset();
 }
 
 bool SaveStateBase::cdvdFreeze()
@@ -1041,6 +1044,9 @@ bool SaveStateBase::cdvdFreeze()
 
 	Freeze(cdvd);
 	if (!IsOkay())
+		return false;
+
+	if (!MagicGate::DoState(*this))
 		return false;
 
 	if (IsLoading())
@@ -2432,6 +2438,18 @@ static void cdvdWrite16(u8 rt) // SCOMMAND
 
 		cdvd.sCommand = rt;
 		std::memset(&cdvd.SCMDResultBuff[0], 0, sizeof(cdvd.SCMDResultBuff));
+
+		// With the user's keys, MagicGate commands go to the MechaCon emulation.
+		u8 mg_result[16];
+		u8 mg_result_size;
+		if (MagicGate::HandleSCommand(rt, cdvd.SCMDParamBuff, cdvd.SCMDParamCnt, mg_result, &mg_result_size))
+		{
+			SetSCMDResultSize(mg_result_size);
+			std::memcpy(&cdvd.SCMDResultBuff[0], mg_result, mg_result_size);
+			cdvd.SCMDParamPos = 0;
+			cdvd.SCMDParamCnt = 0;
+			return;
+		}
 
 		switch (rt)
 		{

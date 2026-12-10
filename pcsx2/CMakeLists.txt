@@ -226,6 +226,8 @@ set(pcsx2CDVDSources
 	CDVD/InputIsoFile.cpp
 	CDVD/IsoHasher.cpp
 	CDVD/IsoReader.cpp
+	CDVD/MagicGate.cpp
+	CDVD/des.cpp
 	CDVD/OutputIsoFile.cpp
 	CDVD/ChdFileReader.cpp
 	CDVD/CsoFileReader.cpp
@@ -248,6 +250,8 @@ set(pcsx2CDVDHeaders
 	CDVD/ThreadedFileReader.h
 	CDVD/IsoFileFormats.h
 	CDVD/IsoHasher.h
+	CDVD/MagicGate.h
+	CDVD/des.h
 	CDVD/IsoReader.h
 	CDVD/zlib_indexed.h
 	)

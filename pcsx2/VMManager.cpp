@@ -5,6 +5,7 @@
 #include "BuildVersion.h"
 #include "CDVD/CDVD.h"
 #include "CDVD/IsoReader.h"
+#include "CDVD/MagicGate.h"
 #include "Counters.h"
 #include "DEV9/DEV9.h"
 #include "DebugTools/DebugInterface.h"
@@ -2644,7 +2645,7 @@ void LogGPUCapabilities()
 void VMManager::LogCPUCapabilities()
 {
 	Console.WriteLn(Color_StrongGreen, "PCSX2 %s", BuildVersion::GitRev);
-	Console.WriteLnFmt("Savestate version: 0x{:x}\n", g_SaveVersion);
+	Console.WriteLnFmt("Savestate version: 0x{:x}\n", MagicGate::LocalSaveVersion(g_SaveVersion));
 	Console.WriteLn();
 
 	Console.WriteLn(Color_StrongBlack, "Host Machine Init:");
