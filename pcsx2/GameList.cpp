@@ -25,6 +25,7 @@
 #include <cstdio>
 #include <ctime>
 #include <fstream>
+#include <optional>
 #include <string_view>
 #include <utility>
 
@@ -88,6 +89,17 @@ namespace GameList
 	static std::string GetCustomPropertiesFile();
 
 	static std::string EncodeIniKey(const std::string_view& input);
+
+	/// Disc number from an image's file name, and the normalized text before it.
+	struct DiscFileName
+	{
+		std::string prefix;
+		u32 disc_number;
+	};
+
+	static std::optional<DiscFileName> ParseDiscFileName(const std::string_view path);
+	static const Entry* FindDiscWithoutSerial(const std::string_view current_path, const DiscFileName& current_name, u32 disc_number);
+	static std::string GetSerialFromDiscSetSiblings(const std::string_view current_path, const DiscFileName& current_name);
 } // namespace GameList
 
 static std::vector<GameList::Entry> s_entries;
@@ -867,24 +879,134 @@ u32 GameList::GetEntryCount()
 	return static_cast<u32>(s_entries.size());
 }
 
+std::optional<GameList::DiscFileName> GameList::ParseDiscFileName(const std::string_view path)
+{
+	static constexpr std::string_view marker = "(disc ";
+
+	const std::string title = StringUtil::toLower(Path::GetFileTitle(path));
+	const std::string::size_type pos = title.find(marker);
+	if (pos == std::string::npos || title.find(marker, pos + 1) != std::string::npos)
+		return std::nullopt;
+
+	// The number has to be a whole word, so "(Disc 1a)" and "(Disc 1.5)" don't count.
+	std::string_view rest;
+	const std::optional<u32> disc_number =
+		StringUtil::FromChars<u32>(std::string_view(title).substr(pos + marker.size()), 10, &rest);
+	if (!disc_number.has_value() || rest.empty() || (rest.front() != ')' && rest.front() != ' '))
+		return std::nullopt;
+
+	// Dumps of the same set can differ in spacing, so ignore repeated and trailing spaces.
+	DiscFileName ret = {{}, disc_number.value()};
+	for (const char ch : std::string_view(title).substr(0, pos))
+	{
+		if (ch != ' ' || (!ret.prefix.empty() && ret.prefix.back() != ' '))
+			ret.prefix.push_back(ch);
+	}
+	if (!ret.prefix.empty() && ret.prefix.back() == ' ')
+		ret.prefix.pop_back();
+	if (ret.prefix.empty())
+		return std::nullopt;
+
+	return ret;
+}
+
+const GameList::Entry* GameList::FindDiscWithoutSerial(
+	const std::string_view current_path, const DiscFileName& current_name, u32 disc_number)
+{
+	const std::string_view current_dir = Path::GetDirectory(current_path);
+	const Entry* match = nullptr;
+	for (const Entry& entry : s_entries)
+	{
+		if (entry.type != EntryType::PS2Disc || !entry.serial.empty() ||
+			!StringUtil::compareNoCase(Path::GetDirectory(entry.path), current_dir))
+		{
+			continue;
+		}
+
+		const std::optional<DiscFileName> name = ParseDiscFileName(entry.path);
+		if (!name.has_value() || name->disc_number != disc_number || name->prefix != current_name.prefix)
+			continue;
+
+		// Don't guess if more than one image fits.
+		if (match)
+			return nullptr;
+
+		match = &entry;
+	}
+
+	return match;
+}
+
+std::string GameList::GetSerialFromDiscSetSiblings(const std::string_view current_path, const DiscFileName& current_name)
+{
+	const std::string_view current_dir = Path::GetDirectory(current_path);
+	std::string ret;
+	for (const Entry& entry : s_entries)
+	{
+		if (entry.type != EntryType::PS2Disc || entry.serial.empty() ||
+			!StringUtil::compareNoCase(Path::GetDirectory(entry.path), current_dir))
+		{
+			continue;
+		}
+
+		const std::optional<DiscFileName> name = ParseDiscFileName(entry.path);
+		if (!name.has_value() || name->disc_number == current_name.disc_number || name->prefix != current_name.prefix)
+			continue;
+
+		const GameDatabaseSchema::GameEntry* db_entry = GameDatabase::findGame(entry.serial);
+		if (!db_entry)
+			continue;
+
+		// The sibling's file name has to agree with its position in the set.
+		const std::vector<std::string>& disc_set = db_entry->discSet;
+		if (name->disc_number == 0 || name->disc_number > disc_set.size() ||
+			!StringUtil::compareNoCase(disc_set[name->disc_number - 1], entry.serial) ||
+			current_name.disc_number == 0 || current_name.disc_number > disc_set.size())
+		{
+			continue;
+		}
+
+		// Don't guess if the siblings belong to different sets.
+		const std::string& serial = disc_set[current_name.disc_number - 1];
+		if (!ret.empty() && !StringUtil::compareNoCase(ret, serial))
+			return {};
+
+		ret = serial;
+	}
+
+	return ret;
+}
+
 std::vector<GameList::DiscSetEntry> GameList::GetDiscSetEntries(const std::string_view current_serial, const std::string_view current_path)
 {
 	std::vector<DiscSetEntry> ret;
 
-	const GameDatabaseSchema::GameEntry* db_entry = GameDatabase::findGame(current_serial);
+	std::unique_lock lock(s_mutex);
+
+	// Some discs have no serial (e.g. PS2 Linux disc 2), so fall back to file names for those. Needs proper testing.
+	const std::optional<DiscFileName> current_name = ParseDiscFileName(current_path);
+	std::string set_serial(current_serial);
+	if (set_serial.empty() && current_name.has_value())
+		set_serial = GetSerialFromDiscSetSiblings(current_path, current_name.value());
+
+	const GameDatabaseSchema::GameEntry* db_entry = GameDatabase::findGame(set_serial);
 	if (!db_entry || db_entry->discSet.empty())
 		return ret;
 
 	const std::string_view current_dir = Path::GetDirectory(current_path);
 
-	std::unique_lock lock(s_mutex);
+	// Only trust the file names if the running disc's number agrees with its position in the set.
+	const bool use_file_names = current_name.has_value() && current_name->disc_number > 0 &&
+	                            current_name->disc_number <= db_entry->discSet.size() &&
+	                            StringUtil::compareNoCase(db_entry->discSet[current_name->disc_number - 1], set_serial);
+
 	ret.reserve(db_entry->discSet.size());
 	for (const std::string& serial : db_entry->discSet)
 	{
 		DiscSetEntry& disc = ret.emplace_back();
 		disc.serial = serial;
 		disc.disc_number = static_cast<u32>(ret.size());
-		disc.is_current = StringUtil::compareNoCase(serial, current_serial);
+		disc.is_current = StringUtil::compareNoCase(serial, set_serial);
 		if (disc.is_current)
 		{
 			disc.path = current_path;
@@ -904,7 +1026,11 @@ std::vector<GameList::DiscSetEntry> GameList::GetDiscSetEntries(const std::strin
 				match = &entry;
 		}
 
-		if (const Entry* entry = same_dir_entry ? same_dir_entry : other_entry)
+		const Entry* entry = same_dir_entry ? same_dir_entry : other_entry;
+		if (!entry && use_file_names)
+			entry = FindDiscWithoutSerial(current_path, current_name.value(), disc.disc_number);
+
+		if (entry)
 			disc.path = entry->path;
 	}
 

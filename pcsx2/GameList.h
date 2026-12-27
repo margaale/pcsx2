@@ -136,6 +136,7 @@ namespace GameList
 
 	/// Returns the current disc's GameDB disc set in disc order, or an empty list if none exists.
 	/// Uses current_path for the current disc and looks up the remaining discs by serial.
+	/// Discs without a serial are matched by file name, and only next to the running disc.
 	std::vector<DiscSetEntry> GetDiscSetEntries(const std::string_view current_serial, const std::string_view current_path);
 
 	/// Populates the game list with files in the configured directories.
